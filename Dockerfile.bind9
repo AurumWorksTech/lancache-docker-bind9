@@ -1,0 +1,6 @@
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends bind9 bind9-utils ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY bind9/start.sh /usr/local/bin/start-bind9
+RUN chmod 755 /usr/local/bin/start-bind9 && mkdir -p /var/cache/bind
+EXPOSE 53/tcp 53/udp
+ENTRYPOINT ["/usr/local/bin/start-bind9"]

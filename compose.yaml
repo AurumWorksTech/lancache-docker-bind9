@@ -1,0 +1,66 @@
+services:
+  lancache:
+    build:
+      context: .
+      dockerfile: Dockerfile.nginx
+    restart: unless-stopped
+    ports:
+      - "80:80/tcp"
+      - "443:443/tcp"
+    dns:
+      - 1.1.1.1
+      - 1.0.0.1
+    volumes:
+      - cache-data:/var/cache/nginx
+      - ./logs:/var/log/nginx
+    networks:
+      - cache-net
+
+  bind9:
+    build:
+      context: .
+      dockerfile: Dockerfile.bind9
+    restart: unless-stopped
+    environment:
+      CACHE_IP: ${CACHE_IP:?Set CACHE_IP in .env to this host's LAN address}
+      DNS_FORWARDERS: ${DNS_FORWARDERS:-1.1.1.1; 1.0.0.1;}
+    ports:
+      - "53:53/udp"
+      - "53:53/tcp"
+    networks:
+      - cache-net
+
+  netdata:
+    image: netdata/netdata:stable
+    restart: unless-stopped
+    container_name: lancache-netdata
+    hostname: lancache-netdata
+    pid: host
+    network_mode: host
+    cap_add:
+      - SYS_PTRACE
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - netdata_config:/etc/netdata
+      - netdata_lib:/var/lib/netdata
+      - netdata_cache:/var/cache/netdata
+      - /:/host/root:ro,rslave
+      - /etc/passwd:/host/etc/passwd:ro
+      - /etc/group:/host/etc/group:ro
+      - /etc/os-release:/host/etc/os-release:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /var/log:/host/var/log:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+networks:
+  cache-net:
+    driver: bridge
+
+volumes:
+  cache-data:
+  netdata_config:
+  netdata_lib:
+  netdata_cache:
